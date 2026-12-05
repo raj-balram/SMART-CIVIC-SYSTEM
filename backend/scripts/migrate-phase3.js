@@ -3,8 +3,16 @@ const connectDB = require("../config/db");
 const Complaint = require("../models/Complaint");
 const { toGeoPoint } = require("../utils/workflow");
 
-const isValidPoint = (loc) =>
-  Number.isFinite(loc?.lat) && Number.isFinite(loc?.lng) && Math.abs(loc.lat) <= 90 && Math.abs(loc.lng) <= 180;
+// old data may hold coordinates as numeric strings; blank or non-numeric values are rejected
+const toNumber = (v) =>
+  typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+
+const readPoint = (loc) => {
+  const lat = toNumber(loc?.lat);
+  const lng = toNumber(loc?.lng);
+  const valid = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return valid ? { lat, lng } : null;
+};
 
 async function migrate({ dryRun = false, log = console.warn } = {}) {
   const collection = Complaint.collection; // raw collection: Mongoose must not interfere with old documents
@@ -21,14 +29,18 @@ async function migrate({ dryRun = false, log = console.warn } = {}) {
     const ops = [];
 
     for (const doc of docs) {
-      if (!isValidPoint(doc.location)) {
+      const point = readPoint(doc.location);
+      if (!point) {
         log(`Skipped ${doc._id}: invalid coordinates`);
         skipped += 1;
         continue;
       }
 
       const $set = {};
-      if (!doc.geo) $set.geo = toGeoPoint(doc.location.lat, doc.location.lng);
+      if (!doc.geo) $set.geo = toGeoPoint(point.lat, point.lng);
+      // store the coordinates as real numbers, or map and nearby queries cannot match them
+      if (typeof doc.location.lat !== "number") $set["location.lat"] = point.lat;
+      if (typeof doc.location.lng !== "number") $set["location.lng"] = point.lng;
 
       if (!Array.isArray(doc.statusHistory) || doc.statusHistory.length === 0) {
         const history = [{ status: "Pending", by: doc.user, at: doc.createdAt, note: "" }];

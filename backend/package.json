@@ -18,7 +18,8 @@
     "migrate:phase5:dry": "node scripts/migrate-phase5.js",
     "demo:overdue": "node scripts/make-overdue.js",
     "normalize-emails": "node scripts/normalize-emails.js --apply",
-    "normalize-emails:dry": "node scripts/normalize-emails.js"
+    "normalize-emails:dry": "node scripts/normalize-emails.js",
+    "verify:rollout": "node scripts/verify-rollout.js"
   },
   "keywords": [],
   "author": "",
